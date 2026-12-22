@@ -229,12 +229,12 @@ test("short-code cleanup bounds work before first yield and streams the tail", f
   local ok, first = coroutine.resume(co)
   _G.yield = old_yield
   if not ok then error(first) end
-  expect_equal(consumed, 100, "short-code filter must yield after its bounded reorder prefix")
+  expect_equal(consumed, 27, "short-code filter must yield after its bounded reorder prefix")
   expect_equal(first.text, "候选1")
 
   local candidates = {}
   for i = 1, 250 do candidates[i] = candidate("候选" .. i) end
-  candidates[80] = candidate("GitHub", "abbrev")
+  candidates[20] = candidate("GitHub", "abbrev")
   local output = collect(function() module.func(input_from(candidates), env) end)
   expect_equal(#output, 250, "short-code cleanup must preserve deep paging")
   expect_equal(output[1].text, "GitHub", "protected candidates inside the reorder prefix stay promoted")
@@ -320,6 +320,53 @@ test("pin_by_select keeps shared learning when two engines initialize together",
   expect(saved:match("2:%d+:你") ~= nil,
     "a second engine must not reload away unsaved pin counts")
   os.remove(data_path)
+  os.remove(root_dir .. "/pin_by_select_v2.journal.tsv")
+end)
+
+test("pin_by_select appends dirty commits to journal without rewriting snapshot mid-session", function()
+  package.loaded.pin_by_select = nil
+  local root_dir = test_tmp_root
+  local data_path = root_dir .. "/pin_by_select_v2.tsv"
+  local journal_path = root_dir .. "/pin_by_select_v2.journal.tsv"
+  os.remove(data_path)
+  os.remove(journal_path)
+  local old_rime_api = _G.rime_api
+  _G.rime_api = { get_user_data_dir = function() return root_dir end }
+  local callback
+  local current_code = "ni"
+  local current_text = "你"
+  local context = {
+    commit_notifier = { connect = function(_, fn)
+      callback = fn
+      return { disconnect = function() end }
+    end },
+    get_commit_text = function() return current_text end,
+  }
+  local env1 = { engine = { context = context } }
+  local env2 = { engine = { context = { commit_notifier = { connect = function() return { disconnect = function() end } end } } } }
+  local module = require("pin_by_select")
+  module.init(env1)
+  module.init(env2)
+  for i = 1, 8 do
+    context.input = "code" .. i
+    current_text = "词" .. i
+    callback(context)
+  end
+  local journal = io.open(journal_path, "r")
+  expect(journal ~= nil, "incremental pin commits should append to journal")
+  if journal then journal:close() end
+  local mid_snapshot = io.open(data_path, "r")
+  if mid_snapshot then mid_snapshot:close() end
+  expect(mid_snapshot == nil, "small commit batches must not rewrite snapshot while active")
+  module.fini(env1)
+  module.fini(env2)
+  _G.rime_api = old_rime_api
+
+  local compacted = assert(io.open(data_path, "r")):read("*a")
+  expect(compacted:match("code8\t1:%d+:词8") ~= nil, "final shutdown should compact journal into snapshot")
+  expect(io.open(journal_path, "r") == nil, "compacted pin journal should be removed")
+  os.remove(data_path)
+  os.remove(journal_path)
 end)
 
 test("cold-word shortcuts preserve the configured Shift modifier", function()
@@ -551,14 +598,21 @@ test("context filter reorders within the cap and streams the tail", function()
 
   local candidates = {}
   for i = 1, 150 do candidates[i] = candidate("候选" .. i) end
-  candidates[50] = candidate("乙词")
+  candidates[20] = candidate("乙词")
   local output = collect(function() module.func(input_from(candidates), env) end)
+  -- 光标只处理当前段，不一定在整串结尾；按候选覆盖的输入位置比较。
+  local longer = collect(function()
+    module.func(input_from({ Candidate("sentence", 2, 12, "乙词的消息", ""),
+      Candidate("phrase", 2, 6, "乙词", "") }), env)
+  end)
   module.fini(env)
   _G.rime_api = old_rime_api
   os.remove(root_dir .. "/context_boost.tsv")
   os.remove(root_dir .. "/context_boost.journal.tsv")
 
   expect_equal(output[1].text, "乙词", "learned pair should be boosted to the top")
+  expect_equal(longer[1].text, "乙词的消息", "learned prefix must not displace the whole sentence")
+  expect_equal(longer[2].text, "乙词", "the prefix must remain selectable")
   expect_equal(#output, 150, "reordering must keep the tail of the stream")
   expect_equal(output[150].text, "候选150")
 end)
@@ -681,7 +735,7 @@ test("context ranking adapts to a recent preference without changing stored coun
   expect_equal(target["上下文"][2].count, 4, "ranking must preserve the recent count")
 end)
 
-test("context compaction keeps every valid singleton seed", function()
+test("context compaction preserves recent singletons and habits while pruning expired noise", function()
   package.loaded.context_boost_filter = nil
   local root_dir = test_tmp_root
   local snapshot_path = root_dir .. "/context_boost.tsv"
@@ -692,12 +746,14 @@ test("context compaction keeps every valid singleton seed", function()
   os.remove(snapshot_path .. backup_suffix)
   os.remove(journal_path .. backup_suffix)
 
+  local now = os.time()
   local snapshot = assert(io.open(snapshot_path, "w"))
-  snapshot:write("old-key\t1:1:old-seed\n")
+  snapshot:write("expired-singleton\t1:1:stale-seed\n")
+  snapshot:write("durable-habit\t2:1:kept-habit\n")
   snapshot:close()
   local journal = assert(io.open(journal_path, "w"))
   for i = 1, 2048 do
-    journal:write("journal-", i, "\t1:1:seed-", i, "\n")
+    journal:write("journal-", i, "\t1:", now, ":seed-", i, "\n")
   end
   journal:close()
 
@@ -715,9 +771,10 @@ test("context compaction keeps every valid singleton seed", function()
 
   local loaded = {}
   local rows, malformed = module._test.load_file(snapshot_path, loaded)
-  expect_equal(rows, 2049, "lossless compaction must preserve every key")
+  expect_equal(rows, 2049, "compaction must keep recent singletons and confirmed habits while dropping expired singletons")
   expect_equal(malformed, 0)
-  expect_equal(loaded["old-key"][1].text, "old-seed")
+  expect_equal(loaded["expired-singleton"], nil, "expired singletons older than TTL should be pruned")
+  expect_equal(loaded["durable-habit"][1].text, "kept-habit")
   expect_equal(loaded["journal-1"][1].text, "seed-1")
   expect(io.open(journal_path, "r") == nil, "compacted journal should be removed")
 
@@ -725,6 +782,20 @@ test("context compaction keeps every valid singleton seed", function()
   os.remove(journal_path)
   os.remove(snapshot_path .. backup_suffix)
   os.remove(journal_path .. backup_suffix)
+end)
+
+test("context prune caps oversized hot keys without dropping top habits", function()
+  package.loaded.context_boost_filter = nil
+  local module = require("context_boost_filter")
+  local now = 2000000000
+  local items = {}
+  for i = 1, 40 do
+    items[i] = { text = "词" .. i, count = i + 1, last = now }
+  end
+  local target = { ["的"] = items }
+  module._test.prune_map(target, now)
+  expect_equal(#target["的"], 24, "oversized context keys must be capped to prevent per-keystroke sort bloat")
+  expect_equal(target["的"][1].text, "词40", "highest-count item must be retained first")
 end)
 
 test("context compaction never rewrites around malformed learning data", function()

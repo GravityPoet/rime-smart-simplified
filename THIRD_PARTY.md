@@ -10,6 +10,7 @@
 | librime-predict | 预测插件接口与安装期下载的 `predict.db` 来源 | BSD-3-Clause | https://github.com/rime/librime-predict |
 | rime-radical-pinyin | 部件拆字反查（方案与词库按 GPL-3.0，lua/search.lua 头部标注 CC BY-SA 4.0） | GPL-3.0 / CC BY-SA 4.0 | https://github.com/mirtlecn/rime-radical-pinyin |
 | plum | Rime 配方管理工具，许可证文本归档 | LGPL-3.0 | https://github.com/rime/plum |
+| 搜狗公开细胞词库（词条补充） | `cn_dicts/sogou_public_supplement.dict.yaml` 独立补充词条（已去重与温和权重校准，不含原始 `.scel` 二进制文件与个人数据） | 第三方公开词表（仅作独立可选补充，不涵盖在商业许可范围内） | https://pinyin.sogou.com/dict/ |
 
 许可证文本位于：
 

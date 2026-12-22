@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# 万象词库热更新：对比上游 amzxyz/rime-wanxiang 的 dicts/ 并按需替换本地
+# 万象词库更新：对比上游 amzxyz/rime-wanxiang 的稳定版 dicts/ 并按需替换本地
 # cn_dicts_wanxiang/ 副本。默认 dry-run 只对比不写入；--apply 才下载替换。
 #
 # 明确不更新的文件：
@@ -12,13 +12,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCAL_DIR="$ROOT/cn_dicts_wanxiang"
 UPSTREAM_REPO="amzxyz/rime-wanxiang"
-UPSTREAM_BRANCH="wanxiang"
+UPSTREAM_REF="${WANXIANG_REF:-v18.4.1}"
 UPSTREAM_API_BASE="https://api.github.com/repos/$UPSTREAM_REPO/contents/dicts"
 UPSTREAM_RAW_BASE="https://raw.githubusercontent.com/$UPSTREAM_REPO"
 VERSION_FILE="$LOCAL_DIR/.upstream-commit"
 LOCK_FILE="$ROOT/UPSTREAM_ASSETS.lock.json"
-# 与 rime_ice.dict.yaml import_tables 保持一致的万象词典清单
-DICTS="zi jichu lianxiang cuoyin duoyin shici diming"
+# 与 rime_ice.dict.yaml import_tables 保持一致的稳定版万象词典清单。
+# v18.2.1+ 将 lianxiang/shici 合并/收敛进 jichu，并增加人物词库。
+DICTS="zi jichu cuoyin duoyin diming mingren yiren"
 # 新文件行数低于本地行数的该比例（百分数）时拒绝替换，防上游截断或重构
 MIN_LINE_RATIO=80
 
@@ -49,8 +50,8 @@ fi
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-printf 'Resolving upstream commit (%s@%s) ...\n' "$UPSTREAM_REPO" "$UPSTREAM_BRANCH"
-curl -fsSL "https://api.github.com/repos/$UPSTREAM_REPO/commits/$UPSTREAM_BRANCH" > "$TMP_DIR/commit.json"
+printf 'Resolving upstream commit (%s@%s) ...\n' "$UPSTREAM_REPO" "$UPSTREAM_REF"
+curl -fsSL "https://api.github.com/repos/$UPSTREAM_REPO/commits/$UPSTREAM_REF" > "$TMP_DIR/commit.json"
 HEAD_COMMIT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha"])' "$TMP_DIR/commit.json")"
 HEAD_COMMIT_DATE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"]["committer"]["date"])' "$TMP_DIR/commit.json")"
 UPSTREAM_API="$UPSTREAM_API_BASE?ref=$HEAD_COMMIT"
@@ -69,6 +70,7 @@ for item in data:
 PY
 }
 
+printf 'Upstream ref : %s\n' "$UPSTREAM_REF"
 printf 'Upstream HEAD: %s\n' "$HEAD_COMMIT"
 if [ -f "$VERSION_FILE" ]; then
   printf 'Local record : %s\n' "$(cat "$VERSION_FILE")"

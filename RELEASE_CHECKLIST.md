@@ -10,7 +10,7 @@
 - [ ] `git ls-files | rg '(^|/)(.*\.bak($|\.)|.*\.backup\.|.*\.userdb($|/)|predict\.db$|.*\.gram$|\.rime-smart-simplified\.install-manifest$|benchmark-results\.jsonl$|context_boost.*\.tsv$|pin_by_select.*\.tsv$|runLog\.txt$)'` 无运行数据或备份命中；本机已忽略的回滚目录不会进入 `git archive`。
 - [ ] `git ls-files | rg "\.gram$"` 无命中。
 - [ ] 若重新下载了 `wanxiang-lts-zh-hans.gram`，已按 `INSTALL.md` 校验 GitHub Release API 的当前 SHA-256 digest。
-- [ ] 若运行 `scripts/update_dicts.sh --apply`，已保留报告的 `cn_dicts_wanxiang.backup.<timestamp>`，并确认 `cn_dicts/` 下的本地/领域词库未被改动。
+- [ ] 若运行 `scripts/update_dicts.sh --apply`，已保留报告的 `cn_dicts_wanxiang.backup.<timestamp>`，并确认 `cn_dicts/` 下的本地/领域词库未被改动；词库来源仍为明确的稳定 Wanxiang tag，而不是 `wanxiang` rolling preview。
 - [ ] 官方许可证链接仍可访问。
 - [ ] macOS 鼠须管重新部署成功。
 - [ ] Release ZIP 解压后包含 `Install-on-macOS.command`、`Install-on-Windows.cmd`、`scripts/install.ps1`。

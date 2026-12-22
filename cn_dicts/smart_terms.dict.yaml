@@ -5,7 +5,7 @@
 
 ---
 name: smart_terms
-version: "2026-06-10"
+version: "2026-12-23"
 sort: by_weight
 columns:
   - text
@@ -135,3 +135,121 @@ API	api	600
 SDK	sdk	600
 CLI	cli	600
 MCP	mcp	600
+大模型应用	da mo xing ying yong	600
+多智能体	duo zhi neng ti	600
+子代理	zi dai li	600
+长思维链	chang si wei lian	600
+深度思考	shen du si kao	600
+深度研究	shen du yan jiu	600
+上下文压缩	shang xia wen ya suo	600
+上下文缓存	shang xia wen huan cun	600
+向量检索	xiang liang jian suo	600
+混合检索	hun he jian suo	600
+重排模型	chong pai mo xing	600
+知识图谱	zhi shi tu pu	600
+记忆系统	ji yi xi tong	600
+长期记忆	chang qi ji yi	600
+短期记忆	duan qi ji yi	600
+提示注入	ti shi zhu ru	600
+安全护栏	an quan hu lan	600
+沙箱隔离	sha xiang ge li	600
+代码生成	dai ma sheng cheng	600
+代码补全	dai ma bu quan	600
+代码审查	dai ma shen cha	600
+辅助编程	fu zhu bian cheng	600
+自动化工作流	zi dong hua gong zuo liu	600
+语义缓存	yu yi huan cun	600
+吞吐量	tun tu liang	600
+尾延迟	wei yan chi	600
+首字延迟	shou zi yan chi	600
+量化模型	liang hua mo xing	600
+端侧推理	duan ce tui li	600
+算力集群	suan li ji qun	600
+豆包	dou bao	600
+豆包输入法	dou bao shu ru fa	600
+微信输入法	wei xin shu ru fa	600
+讯飞输入法	xun fei shu ru fa	600
+百度输入法	bai du shu ru fa	600
+小狼毫	xiao lang hao	600
+万象词库	wan xiang ci ku	600
+万象模型	wan xiang mo xing	600
+通义千问	tong yi qian wen	600
+文心一言	wen xin yi yan	600
+混元大模型	hun yuan da mo xing	600
+可灵	ke ling	600
+即梦	ji meng	600
+飞书	fei shu	600
+小红书	xiao hong shu	600
+哔哩哔哩	bi li bi li	600
+命令行	ming ling hang	600
+终端	zhong duan	600
+工作区	gong zuo qu	600
+热重载	re chong zai	600
+容器化	rong qi hua	600
+微服务	wei fu wu	600
+负载均衡	fu zai jun heng	600
+反向代理	fan xiang dai li	600
+高可用	gao ke yong	600
+持续集成	chi xu ji cheng	600
+持续部署	chi xu bu shu	600
+单元测试	dan yuan ce shi	600
+集成测试	ji cheng ce shi	600
+回归测试	hui gui ce shi	600
+静态类型	jing tai lei xing	600
+内存泄漏	nei cun xie lou	600
+垃圾回收	la ji hui shou	600
+安全审计	an quan shen ji	600
+端到端加密	duan dao duan jia mi	600
+零信任	ling xin ren	600
+发行版	fa xing ban	600
+开源社区	kai yuan she qu	600
+版本号	ban ben hao	600
+校验和	jiao yan he	600
+时间机器	shi jian ji qi	600
+废纸篓	fei zhi lou	600
+深色模式	shen se mo shi	600
+浅色模式	qian se mo shi	600
+聚焦搜索	ju jiao sou suo	600
+隔空投送	ge kong tou song	600
+连续互通	lian xu hu tong	600
+访达	fang da	600
+快捷键	kuai jie jian	600
+剪贴板	jian tie ban	600
+状态栏	zhuang tai lan	600
+菜单栏	cai dan lan	600
+交付物	jiao fu wu	600
+里程碑	li cheng bei	600
+复盘	fu pan	600
+优先级	you xian ji	600
+排期	pai qi	600
+需求评审	xu qiu ping shen	600
+技术方案	ji shu fang an	600
+架构设计	jia gou she ji	600
+性能剖析	xing neng pou xi	600
+首屏渲染	shou ping xuan ran	600
+响应延迟	xiang ying yan chi	600
+Anthropic	anthropic	600
+Antigravity	antigravity	600
+Windsurf	windsurf	600
+Qwen	qwen	600
+Kimi	kimi	600
+Ghostty	ghostty	600
+Zed	zed	600
+Notion	notion	600
+Linear	linear	600
+Figma	figma	600
+Docker	docker	600
+Kubernetes	kubernetes	600
+Tailscale	tailscale	600
+Homebrew	homebrew	600
+Markdown	markdown	600
+PostgreSQL	postgresql	600
+SQLite	sqlite	600
+Redis	redis	600
+vLLM	vllm	600
+MLX	mlx	600
+CoreML	coreml	600
+Ollama	ollama	600
+RAG	rag	600
+LLM	llm	600
+Agent	agent	600

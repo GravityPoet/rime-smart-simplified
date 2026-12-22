@@ -20,10 +20,12 @@ context_boost.tsv
 context_boost.journal.tsv
 pin_by_select.tsv
 pin_by_select_v2.tsv
+pin_by_select_v2.journal.tsv
 lua/cold_word_drop/runLog.txt
 
 # Local-only private phrases. Keep custom_phrase.txt as a public template.
 custom_phrase.local.txt
+personal_benchmark.tsv
 
 # Installer ownership metadata (generated in a user directory)
 .rime-smart-simplified.install-manifest

@@ -35,8 +35,8 @@ function M.func(input)
             yield(cand)
             done = done + 1
         end
-        -- 找齐了或者 l 太大了，就不找了，一般前 50 个就够了
-        if done == M.count or #l > 50 then
+        -- 找齐了或者 l 太大了，就不找了，前 2 页左右足够覆盖长词提前
+        if done == M.count or #l > 18 then
             break
         end
     end

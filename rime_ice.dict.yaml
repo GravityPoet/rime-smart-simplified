@@ -3,7 +3,7 @@
 
 ---
 name: rime_ice
-version: "2026-06-12-wanxiang"
+version: "2026-12-15-wanxiang-v18.4.1"
 sort: by_weight
 use_preset_vocabulary: false
 import_tables:
@@ -11,11 +11,12 @@ import_tables:
   - cn_dicts_wanxiang/jichu       # 万象基础词库
   - cn_dicts/smart_terms          # 用户专业词（权重已校准至万象量级）
   - cn_dicts/smart_finance        # 用户投资词（同上）
-  - cn_dicts_wanxiang/lianxiang   # 长词联想（5 字以上整段）
+  - cn_dicts/sogou_public_supplement # 公开搜狗细胞词库补充（独立、温和权重）
   - cn_dicts_wanxiang/cuoyin      # 错音错字兼容
   - cn_dicts_wanxiang/duoyin      # 多音兼容
-  - cn_dicts_wanxiang/shici       # 诗词
   - cn_dicts_wanxiang/diming      # 地名
+  - cn_dicts_wanxiang/mingren     # 名人
+  - cn_dicts_wanxiang/yiren       # 艺人
   - cn_dicts/41448                # 雾凇大字表殿后（无调，生僻字兜底）
 ...
 

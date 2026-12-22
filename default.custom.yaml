@@ -5,12 +5,17 @@ patch:
     - emoji
     - full_shape
     - search_single_char
+    - prediction
     - smart_context
     - smart_space
     - smart_normal
     - smart_chat
     - smart_write
     - smart_code
+
+  # 只有一个方案时直接展开选项，让「预测」不再藏在折叠菜单里。
+  switcher/fold_options: false
+  switcher/abbreviate_options: false
 
   # 菜单
   menu:
@@ -39,4 +44,10 @@ patch:
       Shift_R: commit_code  # 同上
       Control_L: noop       # commit_code | commit_text | inline_ascii | clear | noop
       Control_R: noop       # commit_code | commit_text | inline_ascii | clear | noop
+
+  # 预测默认关闭；按 Control+Shift+P 可随时切换，明确选择后记住状态。
+  key_binder/bindings/+:
+    - { when: always, toggle: prediction, accept: Control+Shift+p }
+    # Squirrel/macOS 有时把 Shift 后的字母报告为大写键名，兼容两种事件表示。
+    - { when: always, toggle: prediction, accept: Control+Shift+P }
        

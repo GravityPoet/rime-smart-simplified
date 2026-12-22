@@ -1,23 +1,110 @@
 patch:
   "style/font_point": 22
-  # ascii_mode、inline、no_inline、vim_mode 等等设定，可参考 /Library/Input Methods/Squirrel.app/Contents/SharedSupport/squirrel.yaml
-  app_options:
+  # ascii_mode、inline、no_inline、vim_mode 与方案开关均可通过 app_options/+ 按应用生效
+  # （使用 /+ 追加合并，保留鼠须管默认内置的 Chrome/Edge/Spotlight/Terminal 等规则）
+  app_options/+:
+    # === AI 协作 / 对话式编码客户端（默认中文 + 行内预编辑 + 代码模式优先英文术语）===
     ai.opencode.desktop:
-      ascii_mode: false # OpenCode 内默认保持鼠须管中文态，避免卡在内部英文模式
-      inline: true      # OpenCode/Electron 输入框按浏览器类应用处理，保留行内预编辑
-    #com.raycast.macos:
-    #  ascii_mode: true   # 初始爲西文模式
-    #com.microsoft.VSCode:
-    #  ascii_mode: true   # 初始爲西文模式
-    #  vim_mode: true
-    #md.obsidian:
-    #  ascii_mode: true   # 初始爲西文模式
-    #  vim_mode: true
-    #org.alacritty:
-    #  ascii_mode: true   # 初始爲西文模式
-    #com.jetbrains.intellij:
-    #  ascii_mode: true
-    #  vim_mode: true
+      ascii_mode: false
+      inline: true
+      smart_code: true
+    com.anthropic.claudefordesktop:
+      ascii_mode: false
+      inline: true
+      smart_code: true
+    com.google.antigravity:
+      ascii_mode: false
+      inline: true
+      smart_code: true
+    # === 终端与启动器（初始西文，切回中文时自动启用代码模式）===
+    com.mitchellh.ghostty:
+      ascii_mode: true
+      no_inline: true
+      smart_code: true
+    dev.warp.Warp-Stable:
+      ascii_mode: true
+      no_inline: true
+      smart_code: true
+    com.github.wez.wezterm:
+      ascii_mode: true
+      no_inline: true
+      smart_code: true
+    com.apple.Terminal:
+      ascii_mode: true
+      no_inline: true
+      smart_code: true
+    com.googlecode.iterm2:
+      ascii_mode: true
+      no_inline: true
+      smart_code: true
+    com.raycast.macos:
+      ascii_mode: true
+      smart_code: true
+    com.runningwithcrayons.Alfred:
+      ascii_mode: true
+      smart_code: true
+    # === 代码编辑器 / IDE（初始西文，切回中文时自动启用代码模式）===
+    com.microsoft.VSCode:
+      ascii_mode: true
+      smart_code: true
+    com.todesktop.230313mzl4w4u92: # Cursor
+      ascii_mode: true
+      smart_code: true
+    dev.zed.Zed:
+      ascii_mode: true
+      smart_code: true
+    com.apple.dt.Xcode:
+      ascii_mode: true
+      smart_code: true
+    com.jetbrains.intellij:
+      ascii_mode: true
+      smart_code: true
+    # === 聊天通讯（默认中文 + 聊天模式优先口语短语与表情）===
+    com.tencent.xinWeChat:
+      ascii_mode: false
+      smart_chat: true
+    ru.keepcoder.Telegram:
+      ascii_mode: false
+      inline: true
+      smart_chat: true
+    com.electron.lark:
+      ascii_mode: false
+      inline: true
+      smart_chat: true
+    com.tinyspeck.slackmacgap:
+      ascii_mode: false
+      inline: true
+      smart_chat: true
+    com.hnc.Discord:
+      ascii_mode: false
+      inline: true
+      smart_chat: true
+    com.tencent.qq:
+      ascii_mode: false
+      smart_chat: true
+    com.alibaba.DingTalkMac:
+      ascii_mode: false
+      smart_chat: true
+    # === 笔记与长文写作（默认中文 + 写作模式优先长词书面语）===
+    md.obsidian:
+      ascii_mode: false
+      smart_write: true
+    notion.id:
+      ascii_mode: false
+      inline: true
+      smart_write: true
+    com.apple.Notes:
+      ascii_mode: false
+      smart_write: true
+    com.apple.iWork.Pages:
+      ascii_mode: false
+      smart_write: true
+    abnerworks.Typora:
+      ascii_mode: false
+      smart_write: true
+    net.shinyfrog.bear:
+      ascii_mode: false
+      smart_write: true
 
   style:
     # 选择皮肤，亮色与暗色主题

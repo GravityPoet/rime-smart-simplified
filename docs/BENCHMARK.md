@@ -7,9 +7,9 @@
 | `lua_filter` | 250 个合成候选流经过 `short_code_clean_filter`、`cold_word_drop.filter` 的 CPU 时间 | `synthetic: true`、`proxy: true`；不是准确率、不是 GUI 首字延迟 |
 | `isolated_install_proxy` | 真实 `scripts/install.sh` 在临时 Rime 目录中的写入耗时 | `synthetic: false`、`proxy: true`；不代表真实前端部署时间 |
 | `isolated_rime_build_proxy` | 真实 `rime_deployer --build` 在临时目录中的构建耗时 | `synthetic: false`、`proxy: true`；不代表用户端输入延迟 |
-| `librime_candidate_smoke_proxy` | 真实 librime API 在隔离目录中提交 `nihao` 并检查 `你好` 是否出现在候选页 | `synthetic: false`、`proxy: true`、`real_frontend: false`；不等同于 Squirrel/Weasel/Fcitx/IBus 验收 |
+| `librime_candidate_smoke_proxy` | 真实 librime API 在隔离目录中检查整句、短码、口音/低噪声纠错、权重防抢权与中英混输候选是否出现在第一页：`nihao`、`nihaoma`、`zhinengshurufa`、`nh`、`wia`、`dang`、`shuang`、`dagn`、`yilushunfeng`、`deepseek`、`aimoxing` | `synthetic: false`、`proxy: true`、`real_frontend: false`；不等同于 Squirrel/Weasel/Fcitx/IBus 验收 |
 
-所有 JSONL 记录都带 `accuracy_claim: false`。本项目不会把合成候选流或单条 smoke 输入包装成“准确率百分比”。要声明准确率，必须另行提供固定语料、标注标准、基线方案、候选页范围和统计脚本。
+所有 JSONL 记录都带 `accuracy_claim: false`。本项目不会把合成候选流或少量 smoke 输入包装成“准确率百分比”。要声明准确率，必须另行提供固定语料、标注标准、基线方案、候选页范围和统计脚本。
 
 ## 运行
 

@@ -20,7 +20,7 @@ patch:
       states: [ 预测关, 预测 ]
       abbrev: [ 预关, 预 ]
       # 上屏后自动联想（搜狗式）。预测候选可能打断连续输入，因此默认关闭；
-      # 需要时可在方案菜单临时打开，每次新会话会重置为关闭。
+      # 用户明确打开后会记住开关状态，按 Control+Shift+P 可随时关闭。
       reset: 0
     - name: smart_context
       states: [ 上下文关, 上下文 ]
@@ -128,27 +128,24 @@ patch:
     - xform/^n$/en/
     - erase/^hm$/
     - erase/^m$/
-    # === 去调层结束，以下为原有模糊音/简拼规则 ===
-    # z/c/s 与 zh/ch/sh：搜狗类输入法最常见的模糊音
-    - derive/^([zcs])h/$1/
-    - derive/^([zcs])([^h])/$1h$2/
-    # n/l、f/h：保留常见口音容错；不再开启 r/l、g/k 这类高噪声互换
-    - derive/^n/l/
-    - derive/^l/n/
-    - derive/^f/h/
-    - derive/^h/f/
-    # 前后鼻音：覆盖 an/ang、en/eng、in/ing
-    - derive/ang$/an/
-    - derive/an$/ang/
-    - derive/eng$/en/
-    - derive/en$/eng/
-    - derive/in$/ing/
-    - derive/ing$/in/
-    # 少量高频复合鼻音：保留 ian/iang、uan/uang，删除 ong/un 等误伤大的规则
-    - derive/ian$/iang/
-    - derive/iang$/ian/
-    - derive/uan$/uang/
-    - derive/uang$/uan/
+    # 常用模糊音（保留平翘舌、n/l、前后鼻音共 10 条；关闭 f/h 与重复的 ian/uan 规则）：
+    # librime 1.16+ 识别 correction，口音互换可命中但不抢正音权重（如 dang → 当）。
+    # z/c/s 与 zh/ch/sh：平翘舌
+    - derive/^([zcs])h/$1/correction
+    - derive/^([zcs])([^h])/$1h$2/correction
+    # n/l：鼻边音
+    - derive/^n/l/correction
+    - derive/^l/n/correction
+    # 前后鼻音：an/ang、en/eng、in/ing（后缀匹配同时覆盖 ian/iang 与 uan/uang）
+    - derive/ang$/an/correction
+    - derive/an$/ang/correction
+    - derive/eng$/en/correction
+    - derive/en$/eng/correction
+    - derive/in$/ing/correction
+    - derive/ing$/in/correction
+    # f/h 按需关闭，减少无用音节派生：
+    # - derive/^f/h/correction
+    # - derive/^h/f/correction
     # 快速输入常见错拼：只加低噪声尾部纠错，不做大范围乱序容错
     - derive/ing$/ign/
     - derive/ing$/img/
@@ -218,6 +215,10 @@ patch:
   "translator/contextual_suggestions": true
   "translator/max_homophones": 7
   "translator/max_homographs": 7
+  "translator/enable_user_dict": true
+  "translator/user_dict": rime_ice
+  # 英文词库开启动态词频学习：常选的英文/技术词自动上浮，不抢常规中文首选
+  "melt_eng/enable_user_dict": true
   "custom_phrase/initial_quality": 99
   key_binder/drop_cand: "Control+Shift+d"
   key_binder/hide_cand: "Control+Shift+x"
@@ -231,8 +232,8 @@ patch:
     db: predict.db
     # 与 9 个首屏候选对齐；官方默认 0 会枚举全部预测结果。
     max_candidates: 9
-    # 允许再选一次预测词形成短链，随后自动停止，避免无边界连续联想。
-    max_iterations: 2
+    # 只计算一轮下一词，避免预测打开后提交阶段出现明显卡顿。
+    max_iterations: 1
 
   # predict.db 使用繁体数据；先固定转为简体，再交给上下文调序和可选繁体开关。
   prediction_simplify:

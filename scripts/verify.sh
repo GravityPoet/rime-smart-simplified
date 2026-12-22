@@ -338,7 +338,7 @@ ln -s /usr/bin/false "$FAKE_CURL_BIN/curl"
 NETWORK_BEFORE="$(sha256_file "$NETWORK_TARGET/rime_ice.custom.yaml")"
 set +e
 NETWORK_OUTPUT="$(PATH="$FAKE_CURL_BIN:$PATH" RIME_USER_DIR="$NETWORK_TARGET" \
-  "$ROOT/scripts/install.sh" --skip-verify-gram --no-download-predict 2>&1)"
+  "$TMP_MANIFEST_SOURCE/scripts/install.sh" --skip-verify-gram --no-download-predict 2>&1)"
 NETWORK_STATUS=$?
 set -e
 test "$NETWORK_STATUS" -ne 0
@@ -562,12 +562,17 @@ test -f "$TMP_RIME_DIR/build/radical_pinyin.table.bin"
 grep -E '^[[:space:]]*name: prediction$' "$TMP_RIME_DIR/build/rime_ice.schema.yaml" >/dev/null
 grep -A1 -E '^[[:space:]]*name: prediction$' "$TMP_RIME_DIR/build/rime_ice.schema.yaml" | grep 'reset: 0' >/dev/null
 grep 'max_candidates: 9' "$TMP_RIME_DIR/build/rime_ice.schema.yaml" >/dev/null
-grep 'max_iterations: 2' "$TMP_RIME_DIR/build/rime_ice.schema.yaml" >/dev/null
+grep 'max_iterations: 1' "$TMP_RIME_DIR/build/rime_ice.schema.yaml" >/dev/null
+awk '/^melt_eng:/{f=1;next} f && /^[^[:space:]]/{f=0} f && /enable_user_dict: true/{ok=1} END{exit(ok?0:1)}' "$TMP_RIME_DIR/build/rime_ice.schema.yaml"
 grep 'simplifier@prediction_simplify' "$TMP_RIME_DIR/build/rime_ice.schema.yaml" >/dev/null
 grep 'opencc_config: t2s.json' "$TMP_RIME_DIR/build/rime_ice.schema.yaml" >/dev/null
 grep -- '- uniquifier' "$TMP_RIME_DIR/build/rime_ice.schema.yaml" >/dev/null
-if sed -n '/^switcher:/,$p' "$TMP_RIME_DIR/build/default.yaml" | grep -E '^[[:space:]]*- prediction$' >/dev/null 2>&1; then
-  printf 'Prediction must not persist across sessions because its active composition interferes with system shortcuts.\n' >&2
+grep -- '- {accept: "Control+Shift+p", toggle: prediction, when: always}' "$TMP_RIME_DIR/build/default.yaml" >/dev/null
+grep -- '- {accept: "Control+Shift+P", toggle: prediction, when: always}' "$TMP_RIME_DIR/build/default.yaml" >/dev/null
+grep -E '^[[:space:]]*fold_options: false$' "$TMP_RIME_DIR/build/default.yaml" >/dev/null
+grep -E '^[[:space:]]*abbreviate_options: false$' "$TMP_RIME_DIR/build/default.yaml" >/dev/null
+if ! sed -n '/^switcher:/,$p' "$TMP_RIME_DIR/build/default.yaml" | grep -E '^[[:space:]]*- prediction$' >/dev/null 2>&1; then
+  printf 'Prediction must be persisted after the user explicitly toggles it, so the visible shortcut and menu state are useful.\n' >&2
   exit 1
 fi
 
@@ -579,14 +584,20 @@ fi
 c++ -std=c++17 "$ROOT/tests/rime_smoke.cpp" \
   $(pkg-config --cflags --libs rime) \
   -o "$TMP_RIME_DIR/rime-smoke"
-if ! "$TMP_RIME_DIR/rime-smoke" "$TMP_RIME_DIR" "$TMP_RIME_DIR" nihao 你好 \
+if ! "$TMP_RIME_DIR/rime-smoke" "$TMP_RIME_DIR" "$TMP_RIME_DIR" \
+  nihao 你好 \
+  nihaoma 你好吗 \
+  zhinengshurufa 智能输入法 \
+  nh 你好 \
+  wia 外 \
+  dang 当 \
+  shuang 双 \
+  dagn 当 \
+  yilushunfeng 一路顺风 \
+  deepseek DeepSeek \
+  aimoxing AI模型 \
   2>"$TMP_RIME_DIR/rime-smoke.log"; then
   cat "$TMP_RIME_DIR/rime-smoke.log" >&2
-  exit 1
-fi
-if ! "$TMP_RIME_DIR/rime-smoke" "$TMP_RIME_DIR" "$TMP_RIME_DIR" nh 你好 \
-  2>"$TMP_RIME_DIR/rime-smoke-short-code.log"; then
-  cat "$TMP_RIME_DIR/rime-smoke-short-code.log" >&2
   exit 1
 fi
 

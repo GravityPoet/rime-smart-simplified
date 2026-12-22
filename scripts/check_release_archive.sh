@@ -84,7 +84,7 @@ done
 
 # These are user state, rollback copies, generated build output, or local
 # benchmark results. A package that contains any one of them is not releasable.
-FORBIDDEN_PATTERN='(^|/)(user\.yaml|installation\.yaml|predict\.db|.*\.gram|.*\.userdb($|/)|.*\.backup\.|.*\.bak($|\.)|.*\.tmp($|\.)|.*\.log($|\.)|\.rime-smart-simplified\.install-manifest|benchmark-results\.jsonl|custom_phrase\.local\.txt|context_boost\.tsv|context_boost\.journal\.tsv|pin_by_select\.tsv|pin_by_select_v2\.tsv|runLog\.txt)$|(^|/)(build|sync|\.codegraph|.*\.userdb|.*\.backup\.[^/]+)(/|$)'
+FORBIDDEN_PATTERN='(^|/)(user\.yaml|installation\.yaml|predict\.db|.*\.gram|.*\.userdb($|/)|.*\.backup\.|.*\.bak($|\.)|.*\.tmp($|\.)|.*\.log($|\.)|\.rime-smart-simplified\.install-manifest|benchmark-results\.jsonl|custom_phrase\.local\.txt|context_boost\.tsv|context_boost\.journal\.tsv|pin_by_select\.tsv|pin_by_select_v2\.tsv|pin_by_select_v2\.journal\.tsv|runLog\.txt)$|(^|/)(build|sync|\.codegraph|.*\.userdb|.*\.backup\.[^/]+)(/|$)'
 RUNTIME_HITS="$WORK_DIR/runtime-hits"
 find "$ARCHIVE_ROOT" \( -type f -o -type d \) | sed "s#^$ARCHIVE_ROOT/##" | grep -E "$FORBIDDEN_PATTERN" >"$RUNTIME_HITS" || true
 if [ -s "$RUNTIME_HITS" ]; then

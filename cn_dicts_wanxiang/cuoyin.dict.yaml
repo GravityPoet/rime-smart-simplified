@@ -1,6 +1,6 @@
 # Rime dictionary
 # encoding: utf-8
-#https://github.com/amzxyz/RIME-LMDG
+#https://github.com/amzxyz/rime-wanxiang-data
 #错音错字对照表
 ---
 name: cuoyin
@@ -23,6 +23,7 @@ sort: by_weight
 毛坯房	máo pēi fáng	440	毛坯(pī)房
 不着痕迹	bù zháo hén jì	100	不着(zhuó)痕迹
 精诚所至	jīn chéng suǒ zhì	100	(jīng)非金
+鼻塞	bí sāi	100	鼻塞(sè)
 粳米	gēng mǐ	100	粳(jīng)米
 籼米	shān mǐ	100	籼(xiān)米
 靓妆	liàng zhuāng	100	靓(jìng)妆
@@ -62,6 +63,7 @@ sort: by_weight
 博闻强识	bó wén qiáng shí	100	博闻强识(zhì)
 一曝十寒	yī bào shí hán	100	一曝(pù)十寒
 流水淙淙	liú shuǐ zōng zōng	100	流水淙(cóng)淙
+胳肢窝	gē zhī wō	32	胳(gā)肢窝
 卡扣	kǎ kòu	3690	qiǎ kòu
 咔嚓	kā cā	1482	咔嚓(chā)
 味噌	wèi zēng	1043	cēng

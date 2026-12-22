@@ -12,15 +12,18 @@ local MAX_TEXT_LEN = 24
 local MIN_COUNT = 2
 local HISTORY_LIMIT = 3
 local CONTEXT_SEP = " > "
--- 只读取前一小段候选。Lua filter 的迭代器是惰性的，若在无提升记录时
--- 把整条流读完，会迫使万象语法把几百/几千个候选全部算出，造成明显卡顿。
--- 100 个候选可覆盖约 11 页常用长尾，同时给上下文排序留足命中空间。
-local REORDER_CAP = 100
-local SAVE_PENDING_MAX = 3
+-- 只读取前 3 页（27 个）候选参与重排。Lua filter 的迭代器是惰性的，
+-- 若物化过多候选会迫使底层翻译器与语法模型提前计算长尾，造成按键延迟；
+-- 超出上限的候选保持惰性流式输出，不影响深翻页。
+local REORDER_CAP = 27
+local MAX_ITEMS_PER_KEY = 24
+local SINGLETON_TTL_SECONDS = 14 * 24 * 60 * 60
+local SAVE_PENDING_MAX = 8
 local SAVE_INTERVAL = 30
 local SESSION_GAP_SECONDS = 5 * 60
 local JOURNAL_COMPACT_ROWS = 2048
 local JOURNAL_COMPACT_BYTES = 256 * 1024
+local RANK_CACHE_BUCKET_SECONDS = 600
 local CONTEXT_WEIGHTS = { [1] = 1.0, [2] = 2.25, [3] = 4.0 }
 local SESSION_TOUCH_BONUS = 0.75
 local LOG_2 = math.log(2)
@@ -323,14 +326,73 @@ local function ensure_migration_backup()
   return true
 end
 
+local function trim_items(arr, preserve_text)
+  sort_items(arr)
+  while #arr > MAX_ITEMS_PER_KEY do
+    if preserve_text and arr[#arr] and arr[#arr].text == preserve_text then
+      local removed = false
+      for i = #arr - 1, 1, -1 do
+        if arr[i].text ~= preserve_text then
+          table.remove(arr, i)
+          removed = true
+          break
+        end
+      end
+      if not removed then table.remove(arr) end
+    else
+      table.remove(arr)
+    end
+  end
+end
+
+local function prune_items(arr, now)
+  local cutoff = (now and now > SINGLETON_TTL_SECONDS) and (now - SINGLETON_TTL_SECONDS) or nil
+  local kept = {}
+  for i = 1, #arr do
+    local item = arr[i]
+    if item.count >= MIN_COUNT or not cutoff or item.last <= 0 or item.last >= cutoff then
+      kept[#kept + 1] = item
+    end
+  end
+  if #kept == 0 then return nil end
+  trim_items(kept)
+  return kept
+end
+
+local function prune_map(target, now)
+  local pruned_keys = 0
+  local to_delete = {}
+  for key, value in pairs(target) do
+    local arr = type(value) == "table" and value
+      or (type(value) == "string" and parse_payload(value) or nil)
+    if not arr then
+      to_delete[#to_delete + 1] = key
+    else
+      local kept = prune_items(arr, now)
+      if not kept then
+        to_delete[#to_delete + 1] = key
+        pruned_keys = pruned_keys + 1
+      else
+        target[key] = kept
+      end
+    end
+  end
+  for i = 1, #to_delete do
+    target[to_delete[i]] = nil
+  end
+  return pruned_keys
+end
+
 local function compact_map()
+  local now = os.time()
+  prune_map(map, now)
   if not write_snapshot(data_path, map) then return false end
   if file_exists(journal_path) and not os.remove(journal_path) then return false end
   dirty_keys = {}
   pending_saves = 0
   journal_rows = 0
   has_malformed_records = false
-  last_save_time = os.time()
+  last_save_time = now
   return true
 end
 
@@ -412,14 +474,14 @@ local function record_pair(prev, text, now, touched)
     if arr[i].text == text then
       arr[i].count = arr[i].count + 1
       arr[i].last = now
-      sort_items(arr)
+      trim_items(arr, text)
       dirty_keys[prev] = true
       mark_session_touch(touched, prev, text)
       return
     end
   end
   arr[#arr + 1] = { text = text, count = 1, last = now }
-  sort_items(arr)
+  trim_items(arr, text)
   dirty_keys[prev] = true
   mark_session_touch(touched, prev, text)
 end
@@ -457,6 +519,24 @@ local function is_new_text(cand, yielded)
   return true
 end
 
+-- A learned short candidate must not leap over a longer candidate that starts
+-- at the same position.  The latter is often the sentence the user actually
+-- wants to commit, especially after the context model has learned the prefix.
+local function has_longer_span(cand, cache)
+  if not cand or cand.start == nil or cand._end == nil then return false end
+  for i = 1, #cache do
+    local other = cache[i]
+    if other ~= cand
+      and other.start == cand.start
+      and other._end ~= nil
+      and other._end > cand._end
+    then
+      return true
+    end
+  end
+  return false
+end
+
 -- 预测联想段（librime-predict）在每次上屏后触发；候选顺序本就来自
 -- 预测模型，重排收益低而每次上屏都要付缓存/查表成本，是打字「发粘」
 -- 的来源之一。预测段一律走零开销直通。
@@ -484,6 +564,10 @@ function M.init(env)
   env._context_history = {}
   env._context_session_touched = {}
   env._context_last_commit_time = 0
+  env._context_version = 0
+  env._cached_boosted = nil
+  env._cached_boosted_version = -1
+  env._cached_boosted_bucket = -1
   env._context_active = true
   active_instances = active_instances + 1
 
@@ -520,6 +604,7 @@ function M.init(env)
       maybe_save(false)
     end
     push_history(history, text)
+    env._context_version = (env._context_version or 0) + 1
   end)
 end
 
@@ -597,8 +682,21 @@ local function rank_boosted(target, source_history, touched_map, now)
   return boosted
 end
 
-local function collect_boosted(source_history, touched)
-  return rank_boosted(map, source_history, touched, os.time())
+local function collect_boosted(env)
+  local now = os.time()
+  local bucket = math.floor(now / RANK_CACHE_BUCKET_SECONDS)
+  local version = env._context_version or 0
+  if env._cached_boosted ~= nil
+    and env._cached_boosted_version == version
+    and env._cached_boosted_bucket == bucket
+  then
+    return env._cached_boosted
+  end
+  local boosted = rank_boosted(map, env._context_history or {}, env._context_session_touched or {}, now)
+  env._cached_boosted = boosted
+  env._cached_boosted_version = version
+  env._cached_boosted_bucket = bucket
+  return boosted
 end
 
 function M.func(input, env)
@@ -608,7 +706,7 @@ function M.func(input, env)
     return
   end
 
-  local boosted = collect_boosted(env._context_history or {}, env._context_session_touched or {})
+  local boosted = collect_boosted(env)
   if #boosted == 0 then
     pass_through(input)
     return
@@ -619,17 +717,34 @@ function M.func(input, env)
 
   local function flush_cache()
     local used = {}
+    local deferred_prefix = {}
+    local first = cache[1]
     for i = 1, #boosted do
       for j = 1, #cache do
-        if not used[j] and cache[j].text == boosted[i].text then
-          if is_new_text(cache[j], yielded) then yield(cache[j]) end
+        local cand = cache[j]
+        -- 比较消耗的输入范围，而不是汉字数。学过「收到」不应截断「收到消息」。
+        if not used[j] and cand.text == boosted[i].text
+          and cand.start == first.start and not has_longer_span(cand, cache)
+        then
+          if is_new_text(cand, yielded) then yield(cand) end
           used[j] = true
           break
+        elseif not used[j] and cand.text == boosted[i].text then
+          deferred_prefix[j] = true
         end
       end
     end
     for j = 1, #cache do
-      if not used[j] and is_new_text(cache[j], yielded) then yield(cache[j]) end
+      if not used[j] and not deferred_prefix[j]
+        and is_new_text(cache[j], yielded)
+      then
+        yield(cache[j])
+      end
+    end
+    for j = 1, #cache do
+      if deferred_prefix[j] and not used[j] and is_new_text(cache[j], yielded) then
+        yield(cache[j])
+      end
     end
   end
 
@@ -654,6 +769,7 @@ M._test = {
   load_compact_file = load_compact_file,
   load_file = load_file,
   parse_line = parse_line,
+  prune_map = prune_map,
   rank_boosted = rank_boosted,
   recent_bonus = recent_bonus,
   resolve_items = resolve_items,

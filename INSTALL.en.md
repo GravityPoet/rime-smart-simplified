@@ -103,7 +103,7 @@ RIME_USER_DIR="$HOME/Library/Rime" bash ./scripts/install.sh --dry-run
 
 Options:
 
-- `--no-download-gram`: install configuration without downloading the roughly 410 MB (391 MiB) Wanxiang LTS grammar model.
+- `--no-download-gram`: install configuration without downloading the roughly 384 MB (366 MiB) Wanxiang LTS grammar model.
 - `--refresh-gram`: replace an existing target grammar model with the current verified rolling LTS asset.
 - `--no-download-predict`: skip downloading the 7 MB official `predict.db` prediction data (librime-predict `data-1.0`, verified against a pinned SHA-256).
 - `--skip-verify-gram`: download without the GitHub asset digest check. Use only when the API is unavailable and you accept the risk.
@@ -133,7 +133,9 @@ Common inputs:
 | `Shift` | Temporary English while composing |
 | `-`, `=`, `[`, `]` | Candidate paging |
 
-Post-commit prediction is off by default and resets to off for each new session so prediction candidates do not interrupt continuous typing. The installer downloads the official `predict.db` prediction data automatically (librime-predict `data-1.0`, verified against a pinned SHA-256); turn "预测" on temporarily from the scheme menu when needed. Ordinary pinyin input does not require the prediction database. Use `--no-download-predict` (Windows: `-NoDownloadPredict`) to skip it.
+Post-commit prediction is off by default so prediction candidates do not interrupt continuous typing. Turn "预测" on from the scheme menu, or press `Control + Shift + P`; an explicit choice is remembered. It computes only one next-word round to reduce commit-time latency, and turning it off removes that prediction-stage cost. The installer downloads the official `predict.db` prediction data automatically (librime-predict `data-1.0`, verified against a pinned SHA-256). Ordinary pinyin input does not require the prediction database. Use `--no-download-predict` (Windows: `-NoDownloadPredict`) to skip it.
+
+Normal full-pinyin spellings stay ahead of common accent-confusion rules (10 `/correction` rules for `z/c/s ↔ zh/ch/sh`, `n ↔ l`, `an/en/in ↔ ang/eng/ing`, with `f ↔ h` off by default) and low-noise typo corrections. Both Chinese (`rime_ice.userdb`) and English (`melt_eng.userdb`) dynamic frequency learning are enabled, context learning keeps a learned short phrase from displacing a longer sentence starting at the same position, and macOS Squirrel enables additive `app_options/+` per-app scene switching across common terminals, IDEs, chat, and writing apps.
 
 Automatic spacing between Chinese and English (e.g. `VIP中P` → `VIP 中 P`, plus a leading space for consecutive English words) is controlled by the "空格" scheme-menu switch, off by default and remembered across sessions.
 

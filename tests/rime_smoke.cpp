@@ -2,7 +2,6 @@
 
 #include <cstdio>
 #include <cstring>
-#include <string>
 
 namespace {
 
@@ -13,19 +12,57 @@ int fail(const char* message) {
 
 }  // namespace
 
+struct ProbeCase {
+  const char* input;
+  const char* expected;
+};
+
+static int run_case(RimeApi* api, RimeSessionId session, const ProbeCase& probe) {
+  if (!api->set_input(session, probe.input)) {
+    std::fprintf(stderr, "Rime smoke failed: could not set input %s\n", probe.input);
+    return 1;
+  }
+
+  RIME_STRUCT(RimeContext, context);
+  if (!api->get_context(session, &context)) {
+    std::fprintf(stderr, "Rime smoke failed: could not read context for %s\n", probe.input);
+    return 1;
+  }
+
+  bool found = false;
+  std::printf("input=%s candidates=", probe.input);
+  for (int index = 0; index < context.menu.num_candidates; ++index) {
+    const char* text = context.menu.candidates[index].text;
+    if (index) std::printf("|");
+    std::printf("%s", text ? text : "");
+    if (text && std::strcmp(text, probe.expected) == 0) found = true;
+  }
+  std::printf("\n");
+  api->free_context(&context);
+  if (!found) {
+    std::fprintf(stderr, "Rime smoke failed: expected %s for %s on first page\n",
+                 probe.expected, probe.input);
+    return 1;
+  }
+  return 0;
+}
+
 int main(int argc, char** argv) {
-  if (argc != 5) {
+  if (argc < 4) {
     std::fprintf(stderr,
-                 "Usage: %s <user-data-dir> <shared-data-dir> <input> "
-                 "<expected-candidate>\n",
+                 "Usage: %s <user-data-dir> <shared-data-dir> "
+                 "<input> <expected-candidate> [<input> <expected-candidate> ...]\n",
                  argv[0]);
+    return 2;
+  }
+
+  if ((argc - 3) % 2 != 0) {
+    std::fprintf(stderr, "Rime smoke failed: input/expected arguments must be pairs\n");
     return 2;
   }
 
   const char* user_data_dir = argv[1];
   const char* shared_data_dir = argv[2];
-  const char* input = argv[3];
-  const char* expected = argv[4];
   RimeApi* api = rime_get_api();
   if (!api) return fail("rime_get_api returned null");
 
@@ -52,24 +89,14 @@ int main(int argc, char** argv) {
 
   if (!api->select_schema(session, "rime_ice")) {
     result = fail("could not select rime_ice");
-  } else if (!api->set_input(session, input)) {
-    result = fail("could not set input");
   } else {
-    RIME_STRUCT(RimeContext, context);
-    if (!api->get_context(session, &context)) {
-      result = fail("could not read candidate context");
-    } else {
-      bool found = false;
-      std::printf("input=%s candidates=", input);
-      for (int index = 0; index < context.menu.num_candidates; ++index) {
-        const char* text = context.menu.candidates[index].text;
-        if (index) std::printf("|");
-        std::printf("%s", text ? text : "");
-        if (text && std::strcmp(text, expected) == 0) found = true;
+    result = 0;
+    for (int index = 3; index < argc; index += 2) {
+      ProbeCase probe{argv[index], argv[index + 1]};
+      if (run_case(api, session, probe) != 0) {
+        result = 1;
+        break;
       }
-      std::printf("\n");
-      api->free_context(&context);
-      result = found ? 0 : fail("expected candidate was not on the first page");
     }
   }
 

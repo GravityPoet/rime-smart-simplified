@@ -5,7 +5,7 @@ local M = {}
 
 -- 与 context_boost_filter 相同的物化上限：重排需要缓存候选，
 -- 但绝不强制展开整条惰性流；超出上限的候选保持流式原序输出。
-local REORDER_CAP = 100
+local REORDER_CAP = 27
 
 local function utf8_len(text)
   if utf8 and utf8.len then return utf8.len(text) or #text end

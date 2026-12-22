@@ -1,21 +1,29 @@
 -- lua/pin_by_select.lua
 -- 计数式软置顶：同一输入码的候选被稳定选择多次后，才参与重排。
 -- 避免一次误选就永久置顶；旧的 pin_by_select.tsv 保留，新数据写入 v2。
--- 性能：重排只物化前 REORDER_CAP 个候选，其余保持流式；保存做节流，fini 兜底落盘。
+-- 性能：重排只物化前 REORDER_CAP 个候选，其余保持流式；
+-- 持久化使用增量日志 + 周期/退出原子压缩，避免每上屏几次就全量重写大文件。
 
 local M = {}
 local data_path
+local journal_path
 local map = {}        -- code -> {{ text = "...", count = n, last = epoch }, ...}
+local dirty_keys = {}
 local DATA_FILE = "pin_by_select_v2.tsv"
+local JOURNAL_FILE = "pin_by_select_v2.journal.tsv"
 local DEFAULT_KEEP = 8
 local SHORT_CODE_KEEP = 24
 local SINGLE_CODE_KEEP = 32
 local MAX_CODE_LENGTH = 12
-local REORDER_CAP = 100      -- 参与重排的候选上限，命中之外的候选不再强制枚举
-local SAVE_PENDING_MAX = 3   -- 积累 N 次选择后落盘
-local SAVE_INTERVAL = 30     -- 或距上次落盘超过 N 秒后落盘
+local REORDER_CAP = 27       -- 参与重排的前 3 页候选上限，其余保持流式
+local SAVE_PENDING_MAX = 8   -- 积累 N 次选择后追加增量日志
+local SAVE_INTERVAL = 30     -- 或距上次落盘超过 N 秒后追加增量日志
+local JOURNAL_COMPACT_ROWS = 512
+local JOURNAL_COMPACT_BYTES = 64 * 1024
+local SINGLETON_TTL_SECONDS = 30 * 24 * 60 * 60
 local pending_saves = 0
 local last_save_time = 0
+local journal_rows = 0
 local active_instances = 0
 local active_user_dir
 local BYPASS_CODES = {
@@ -117,54 +125,203 @@ local function trim_items(arr, code, preserve_text)
   end
 end
 
-local function load_map()
-  map = {}
-  local f = io.open(data_path, "r")
-  if not f then return end
-  for line in f:lines() do
+local function file_exists(path)
+  local f = io.open(path, "rb")
+  if not f then return false end
+  f:close()
+  return true
+end
+
+local function file_size(path)
+  local f = io.open(path, "rb")
+  if not f then return 0 end
+  local size = f:seek("end") or 0
+  f:close()
+  return size
+end
+
+local function replace_file(source, destination)
+  if os.rename(source, destination) then return true end
+  if not file_exists(destination) then return false end
+
+  local previous = destination .. ".replace-backup"
+  os.remove(previous)
+  if not os.rename(destination, previous) then return false end
+  if os.rename(source, destination) then
+    os.remove(previous)
+    return true
+  end
+  os.rename(previous, destination)
+  return false
+end
+
+local function recover_interrupted_replace(path)
+  local previous = path .. ".replace-backup"
+  if file_exists(path) then
+    if file_exists(previous) then os.remove(previous) end
+  elseif file_exists(previous) then
+    os.rename(previous, path)
+  end
+end
+
+local function load_file_into(path, target)
+  local f = io.open(path, "r")
+  if not f then return 0 end
+  local rows = 0
+  for raw_line in f:lines() do
+    local line = raw_line:gsub("\r$", "")
     if line ~= "" then
       local cols = split_tab(line)
       local code = cols[1]
       if code and code ~= "" then
-        map[code] = {}
+        local arr = {}
         for i = 2, #cols do
           if cols[i] and cols[i] ~= "" then
-            map[code][#map[code]+1] = parse_item(cols[i])
+            arr[#arr + 1] = parse_item(cols[i])
           end
         end
-        trim_items(map[code], code)
+        if #arr > 0 then
+          trim_items(arr, code)
+          target[code] = arr
+          rows = rows + 1
+        end
       end
     end
   end
   f:close()
+  return rows
 end
 
-local function save_map()
-  local tmp_path = data_path .. ".tmp"
-  local f = io.open(tmp_path, "w")
-  if not f then return end
-  for code, arr in pairs(map) do
-    if arr and #arr > 0 then
-      trim_items(arr, code)
-      f:write(code)
+local function write_record(f, code, arr)
+  if not f:write(code) then return false end
+  for i = 1, #arr do
+    local item = arr[i]
+    if not f:write("\t", item.count, ":", item.last, ":", item.text) then return false end
+  end
+  return f:write("\n") ~= nil
+end
+
+local function prune_map(target, now)
+  local cutoff = (now and now > SINGLETON_TTL_SECONDS) and (now - SINGLETON_TTL_SECONDS) or nil
+  local to_delete = {}
+  for code, arr in pairs(target) do
+    if type(arr) ~= "table" or #arr == 0 then
+      to_delete[#to_delete + 1] = code
+    else
+      local kept = {}
       for i = 1, #arr do
         local item = arr[i]
-        f:write("\t", item.count, ":", item.last, ":", item.text)
+        if item.count >= 2 or not cutoff or item.last <= 0 or item.last >= cutoff then
+          kept[#kept + 1] = item
+        end
       end
-      f:write("\n")
+      if #kept == 0 then
+        to_delete[#to_delete + 1] = code
+      else
+        if #kept ~= #arr then
+          trim_items(kept, code)
+        end
+        target[code] = kept
+      end
     end
   end
-  f:close()
-  os.rename(tmp_path, data_path)
+  for i = 1, #to_delete do
+    target[to_delete[i]] = nil
+  end
 end
 
-local function maybe_save(force)
-  if pending_saves == 0 then return end
+local function compact_map()
   local now = os.time()
-  if force or pending_saves >= SAVE_PENDING_MAX or (now - last_save_time) >= SAVE_INTERVAL then
-    save_map()
+  prune_map(map, now)
+  local tmp_path = data_path .. ".tmp"
+  local f = io.open(tmp_path, "w")
+  if not f then return false end
+  local ok = true
+  for code, arr in pairs(map) do
+    if arr and #arr > 0 then
+      if not write_record(f, code, arr) then
+        ok = false
+        break
+      end
+    end
+  end
+  if not f:flush() then ok = false end
+  if not f:close() then ok = false end
+  if not (ok and replace_file(tmp_path, data_path)) then
+    os.remove(tmp_path)
+    return false
+  end
+  if journal_path and file_exists(journal_path) then
+    os.remove(journal_path)
+  end
+  dirty_keys = {}
+  pending_saves = 0
+  journal_rows = 0
+  last_save_time = now
+  return true
+end
+
+local function append_dirty()
+  local keys = {}
+  for code in pairs(dirty_keys) do
+    keys[#keys + 1] = code
+  end
+  if #keys == 0 then
     pending_saves = 0
-    last_save_time = now
+    return true
+  end
+  local f = io.open(journal_path, "a")
+  if not f then return false end
+  local ok = true
+  for i = 1, #keys do
+    local code = keys[i]
+    local arr = map[code]
+    if arr and #arr > 0 and not write_record(f, code, arr) then
+      ok = false
+      break
+    end
+  end
+  if not f:flush() then ok = false end
+  if not f:close() then ok = false end
+  if not ok then return false end
+  for i = 1, #keys do dirty_keys[keys[i]] = nil end
+  pending_saves = 0
+  journal_rows = journal_rows + #keys
+  last_save_time = os.time()
+  return true
+end
+
+local function maybe_compact()
+  local oversized = journal_rows >= JOURNAL_COMPACT_ROWS
+    or (journal_path and file_size(journal_path) >= JOURNAL_COMPACT_BYTES)
+  if oversized then
+    compact_map()
+  end
+end
+
+local function load_map()
+  map = {}
+  dirty_keys = {}
+  pending_saves = 0
+  last_save_time = os.time()
+  recover_interrupted_replace(data_path)
+  load_file_into(data_path, map)
+  journal_rows = load_file_into(journal_path, map)
+  maybe_compact()
+end
+
+local function maybe_save(force, is_last_instance)
+  local now = os.time()
+  if pending_saves > 0
+    and (force or pending_saves >= SAVE_PENDING_MAX or (now - last_save_time) >= SAVE_INTERVAL)
+  then
+    if is_last_instance then
+      compact_map()
+    elseif append_dirty() then
+      maybe_compact()
+    end
+  elseif is_last_instance and (journal_rows > 0 or (journal_path and file_exists(journal_path))) then
+    compact_map()
   end
 end
 
@@ -183,12 +340,14 @@ local function record_selection(code, text)
       item.count = item.count + 1
       item.last = now
       trim_items(arr, code, text)
+      dirty_keys[code] = true
       return
     end
   end
 
   arr[#arr+1] = { text = text, count = 1, last = now }
   trim_items(arr, code, text)
+  dirty_keys[code] = true
 end
 
 local function is_uuid_text(text)
@@ -214,6 +373,7 @@ function M.init(env)
   local dir = rime_api.get_user_data_dir()
   if active_instances == 0 then
     data_path = dir .. "/" .. DATA_FILE
+    journal_path = dir .. "/" .. JOURNAL_FILE
     active_user_dir = dir
     load_map()
   elseif active_user_dir ~= dir then
@@ -232,7 +392,7 @@ function M.init(env)
 
     record_selection(code, text)
     pending_saves = pending_saves + 1
-    maybe_save(false)
+    maybe_save(false, false)
   end)
 end
 
@@ -242,7 +402,8 @@ function M.fini(env)
     if env.commit_connection.disconnect then env.commit_connection:disconnect() end
     env.commit_connection = nil
   end
-  maybe_save(true)
+  local is_last = env and env._pin_active and active_instances <= 1
+  maybe_save(true, is_last)
   if env and env._pin_active then
     env._pin_active = false
     active_instances = math.max(0, active_instances - 1)
@@ -333,5 +494,9 @@ function M.func(input, env)
   end
   if not flushed then flush_cache() end
 end
+
+M._test = {
+  prune_map = prune_map,
+}
 
 return M

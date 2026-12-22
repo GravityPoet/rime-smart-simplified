@@ -302,7 +302,8 @@ function f.fini( env )
             env.db_table = nil
             env.mem = nil
             env.search = nil
-            collectgarbage( 'collect' )
+            -- 不在每次会话销毁时同步执行全量 GC（collectgarbage('collect')），
+            -- 避免切换窗口/输入框时主线程停顿；交由 Lua 常规增量 GC 回收。
         end
     end
 end

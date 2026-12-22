@@ -2,7 +2,7 @@
 -- 只调整顺序，不删除候选；放在个性化学习之后，作为最终首屏清理。
 
 local M = {}
-local REORDER_CAP = 100
+local REORDER_CAP = 27
 
 local DEMOTE_TEXTS = {
   ["嗎"] = true,

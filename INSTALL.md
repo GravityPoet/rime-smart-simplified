@@ -70,7 +70,7 @@ RIME_USER_DIR="$HOME/.local/share/fcitx5/rime" bash ./scripts/install.sh
 RIME_USER_DIR="$HOME/.config/ibus/rime" bash ./scripts/install.sh
 ```
 
-安装器会先把所需模型下载到临时目录并完成校验，再触碰 Rime 用户目录；写入前创建不会重名的时间戳备份，保留已有私人短语、聊天短语和冷词偏好。写入失败时会自动恢复已覆盖文件并删除本轮新增文件。首次安装可能下载约 410 MB（约 391 MiB）的万象 LTS 语法模型和约 7 MB 的预测数据。
+安装器会先把所需模型下载到临时目录并完成校验，再触碰 Rime 用户目录；写入前创建不会重名的时间戳备份，保留已有私人短语、聊天短语和冷词偏好。写入失败时会自动恢复已覆盖文件并删除本轮新增文件。首次安装可能下载约 384 MB（约 366 MiB）的万象 LTS 语法模型和约 7 MB 的预测数据。
 
 ## 部署与第一次使用
 
@@ -82,11 +82,13 @@ RIME_USER_DIR="$HOME/.config/ibus/rime" bash ./scripts/install.sh
 4. 在方案菜单中选择“雾凇拼音 / Rime Ice”。
 5. 在文本框输入 `nihao`，选择“你好”；再输入 `rq` 测试日期。
 
-方案菜单快捷键：`Control + 反引号键`；macOS 若功能键被系统占用，也可使用 `Fn + F4`。
+方案菜单快捷键：`Control + 反引号键`；macOS 若功能键被系统占用，也可使用 `Fn + F4`。预测开关也可以直接按 `Control + Shift + P`，方案菜单现在默认展开选项。
 
 常用输入：`rq` / `sj` / `xq` / `dt`（日期、时间、星期、日期时间，UTC+8）、`nl`（农历）、`uuid`（随机 UUID）。候选翻页使用 `-`、`=`、`[`、`]`；组词时按 `Shift` 可临时输入英文。
 
-提交后预测默认关闭，并会在每次新会话重置为关闭，避免联想候选打断连续输入。安装脚本会自动下载官方 `predict.db` 预测数据（librime-predict `data-1.0`，固定 SHA-256 校验）；需要时可在方案菜单临时打开「预测」。普通拼音输入不依赖预测数据库；不需要该文件时可用 `--no-download-predict`（Windows：`-NoDownloadPredict`）跳过。
+提交后预测默认关闭，避免联想候选打断连续输入；需要连续联想时可在方案菜单打开「预测」，也可直接按 `Control + Shift + P`。明确切换后状态会被记住，关闭后不会产生预测阶段开销。预测只计算一轮下一词，减少提交阶段卡顿。安装脚本会自动下载官方 `predict.db` 预测数据（librime-predict `data-1.0`，固定 SHA-256 校验）。普通拼音输入不依赖预测数据库；不需要该文件时可用 `--no-download-predict`（Windows：`-NoDownloadPredict`）跳过。
+
+正常全拼优先于常用口音模糊（平翘舌、`n/l`、前后鼻音，共 10 条 `/correction` 降权规则；`f/h` 默认注释关闭）与手滑纠错，减少“打对了却被错误候选抢首位”。中英文动态用户词典（`rime_ice.userdb` 与 `melt_eng.userdb`）均已开启，上下文学习只在同一输入段内调序，较短的已学习词不会压过从同一位置开始的更完整句子。macOS 鼠须管还在 `squirrel.custom.yaml` 中通过 `app_options/+` 预设了常用终端、IDE、聊天与写作应用的自动场景切换。
 
 中英混排自动空格（如 `VIP中P` → `VIP 中 P`、连续英文自动加空格）由方案菜单「空格」开关控制，默认关闭，状态会被记住。
 
@@ -344,7 +346,7 @@ $target = Join-Path $env:APPDATA "Rime"
 Copy-Item -Path (Join-Path $backup "*") -Destination $target -Recurse -Force
 ```
 
-上下文学习日志首次达到压缩阈值前，会在用户目录自动保留 `context_boost.tsv.bak.pre-journal-v2`（以及存在旧日志时对应的日志备份）。压缩只合并快照与增量日志，不按时间或库大小删除有效学习记录。如需单独回滚学习数据，退出 Rime 前端后将该快照复制回 `context_boost.tsv`，删除 `context_boost.journal.tsv`，再恢复旧版 `lua/context_boost_filter.lua` 并重新部署。
+上下文学习与计数软置顶均采用增量日志与有界自动压缩（压缩时会清理过期低频单次记录，避免学习表无限膨胀造成输入卡顿），首次压缩前会在用户目录自动保留 `context_boost.tsv.bak.pre-journal-v2`（以及存在旧日志时对应的日志备份）。如需单独回滚学习数据，退出 Rime 前端后将该快照复制回 `context_boost.tsv`，删除 `context_boost.journal.tsv`，再恢复旧版 `lua/context_boost_filter.lua` 并重新部署。
 
 ## 不要提交的本地文件
 
@@ -353,6 +355,7 @@ Copy-Item -Path (Join-Path $backup "*") -Destination $target -Recurse -Force
 - `context_boost*.bak.*`
 - `pin_by_select.tsv`
 - `pin_by_select_v2.tsv`
+- `pin_by_select_v2.journal.tsv`
 - `predict.db`
 - `*.userdb/`
 - `sync/`

@@ -102,7 +102,18 @@ LUA_RESULT="$TMP_DIR/lua.jsonl"
       -o "$RIME_DIR/rime-smoke"
     timestamp_ns > "$SMOKE_COMPILE_END"
     timestamp_ns > "$SMOKE_RUN_START"
-    "$RIME_DIR/rime-smoke" "$RIME_DIR" "$RIME_DIR" nihao 你好 > "$TMP_DIR/smoke.out" 2> "$TMP_DIR/smoke.err"
+    "$RIME_DIR/rime-smoke" "$RIME_DIR" "$RIME_DIR" \
+      nihao 你好 \
+      nihaoma 你好吗 \
+      zhinengshurufa 智能输入法 \
+      nh 你好 \
+      wia 外 \
+      dang 当 \
+      shuang 双 \
+      dagn 当 \
+      yilushunfeng 一路顺风 \
+      deepseek DeepSeek \
+      aimoxing AI模型 > "$TMP_DIR/smoke.out" 2> "$TMP_DIR/smoke.err"
     timestamp_ns > "$SMOKE_RUN_END"
 
     install_ns="$(( $(cat "$INSTALL_END") - $(cat "$INSTALL_START") ))"
@@ -116,7 +127,7 @@ LUA_RESULT="$TMP_DIR/lua.jsonl"
       "$(json_quote "$RUN_ID")" "$(awk -v n="$install_ns" 'BEGIN { print n / 1000000 }')"
     printf '{"schema":"rime-smart-simplified-benchmark/v1","record":"isolated_rime_build_proxy","run_id":%s,"status":"passed","proxy":true,"synthetic":false,"real_frontend":false,"accuracy_claim":false,"measurement":"real_rime_deployer_build","elapsed_ms":%.3f}\n' \
       "$(json_quote "$RUN_ID")" "$(awk -v n="$build_ns" 'BEGIN { print n / 1000000 }')"
-    printf '{"schema":"rime-smart-simplified-benchmark/v1","record":"librime_candidate_smoke_proxy","run_id":%s,"status":"passed","proxy":true,"synthetic":false,"real_frontend":false,"accuracy_claim":false,"measurement":"real_librime_api_no_frontend","compile_ms":%.3f,"run_ms":%.3f,"input":"nihao","expected_candidate":"你好"}\n' \
+    printf '{"schema":"rime-smart-simplified-benchmark/v1","record":"librime_candidate_smoke_proxy","run_id":%s,"status":"passed","proxy":true,"synthetic":false,"real_frontend":false,"accuracy_claim":false,"measurement":"real_librime_api_no_frontend","compile_ms":%.3f,"run_ms":%.3f,"cases":[{"input":"nihao","expected_candidate":"你好"},{"input":"nihaoma","expected_candidate":"你好吗"},{"input":"zhinengshurufa","expected_candidate":"智能输入法"},{"input":"nh","expected_candidate":"你好"},{"input":"wia","expected_candidate":"外"},{"input":"dang","expected_candidate":"当"},{"input":"shuang","expected_candidate":"双"},{"input":"dagn","expected_candidate":"当"},{"input":"yilushunfeng","expected_candidate":"一路顺风"},{"input":"deepseek","expected_candidate":"DeepSeek"},{"input":"aimoxing","expected_candidate":"AI模型"}]}\n' \
       "$(json_quote "$RUN_ID")" \
       "$(awk -v n="$smoke_compile_ns" 'BEGIN { print n / 1000000 }')" \
       "$(awk -v n="$smoke_run_ns" 'BEGIN { print n / 1000000 }')"

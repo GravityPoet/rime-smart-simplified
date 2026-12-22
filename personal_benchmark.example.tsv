@@ -1,0 +1,10 @@
+# Copy to ~/Library/Rime/personal_benchmark.tsv and replace/add your own phrases.
+# id<TAB>pinyin<TAB>expected<TAB>category
+baseline-1	nihao	你好	基础
+baseline-2	nihaoma	你好吗	基础
+baseline-3	zhinengshurufa	智能输入法	输入法
+baseline-4	wozaizhelidengni	我在这里等你	整句
+baseline-5	shoudaoxiaoxi	收到消息	聊天
+baseline-6	dang	当	模糊音
+baseline-7	shuang	双	模糊音
+baseline-8	dagn	当	错拼

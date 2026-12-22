@@ -42,7 +42,7 @@ Or tried bare-bones Rime, only to be overwhelmed by **complex YAML configuration
 | Dimension | Commercial IMEs | Vanilla Rime | ⚡️ Rime Smart Simplified |
 |---|---|---|---|
 | **Privacy & Security** | Some candidate features depend on cloud services, depending on product and settings | 🔒 Local input engine | 🔒 **Local runtime processing; official assets downloaded during installation** |
-| **First-Screen Accuracy** | Cloud corpora and ranking | Depends on the selected scheme, dictionaries, and configuration | 🧠 **Wanxiang LTS local 3-gram model plus local dictionaries** |
+| **First-Screen Candidates** | Cloud corpora and ranking | Depends on the selected scheme, dictionaries, and configuration | 🧠 **Wanxiang LTS local 3-gram model plus correction, learning, and local dictionaries** |
 | **Setup Experience** | Usually install and type | Requires choosing and maintaining a scheme | 🚀 **Install a Rime frontend, run the script, then deploy** |
 | **Long-sentence candidates** | Common cloud-assisted suggestions | Depends on the scheme and dictionaries | 🎯 **Local context ranking for longer input** |
 
@@ -53,6 +53,10 @@ Or tried bare-bones Rime, only to be overwhelmed by **complex YAML configuration
 ### 1. 🧠 Local Context Ranking via a 3-gram Model
 Bundles the **Wanxiang LTS local grammar model (LMDG)** to improve long-sentence candidates with local phrase probabilities and dynamic ranking. The repository does not claim an accuracy percentage without a reproducible benchmark; compare it with your own common sentences.
 
+Normal full-pinyin spellings stay ahead of common accent-confusion rules (10 down-ranked `/correction` rules for `z/c/s ↔ zh/ch/sh`, `n ↔ l`, `an/en/in ↔ ang/eng/ing`, with `f ↔ h` commented off by default) and low-noise typo corrections. Both Chinese (`rime_ice.userdb`) and English (`melt_eng.userdb`) dynamic frequency learning are enabled, while the isolated public Sogou supplement dictionary is weight-calibrated strictly below Wanxiang primary entries so it only fills missing vocabulary without hijacking top candidates.
+
+To prevent typing stutter over long-term use, all Lua reranking filters operate within a bounded 3-page window (`REORDER_CAP = 27`) with streaming tail passthrough, incremental journaling, bounded automatic compaction/pruning, and no synchronous session-exit GC stalls. On macOS Squirrel, `squirrel.custom.yaml` uses additive `app_options/+` to enable per-app automatic scene switching (code/chat/write) across common terminals, IDEs, AI clients, messengers, and writing tools while preserving Squirrel's built-in defaults.
+
 ### 2. 🚀 One-Command Configuration Install
 No manual YAML editing required! Includes native one-click scripts for all platforms:
 - **macOS (Squirrel / 鼠须管)**: Double-click `Install-on-macOS.command`
@@ -60,6 +64,8 @@ No manual YAML editing required! Includes native one-click scripts for all platf
 - **Linux / Fcitx5**: `RIME_USER_DIR="$HOME/.local/share/fcitx5/rime" bash ./scripts/install.sh`
 - **Linux / IBus**: `RIME_USER_DIR="$HOME/.config/ibus/rime" bash ./scripts/install.sh`
 The installer backs up files it will overwrite and preserves existing private phrases, chat phrases, and cold-word preferences. Merge custom YAML changes from the timestamped backup when needed.
+
+See [`docs/PERSONALIZATION.md`](./docs/PERSONALIZATION.md) for a private phrase corpus benchmark, personal short-code workflow, the weight-calibrated public Sogou supplement dictionary, and macOS app-aware scene presets. Both Chinese and English automatic user dictionaries are enabled by default; add fixed names, project terms, and internal vocabulary explicitly to `custom_phrase.txt` only when needed.
 
 ### 3. 🛡️ Local Runtime Processing
 The scheme does not call a cloud input API or upload typed content. Candidate ranking and learning data stay in the local Rime directory. The first install downloads and verifies the grammar model and prediction data from official GitHub Releases; see the [privacy boundary](./PRIVACY.en.md).
@@ -76,7 +82,7 @@ Make sure you have a Rime frontend installed:
 
 ### 🛠️ Installation
 
-The default first install downloads a roughly 410 MB (391 MiB) grammar model and 7 MB prediction database, so completion time depends on your connection. You must still deploy Rime afterward.
+The default first install downloads a roughly 384 MB (366 MiB) grammar model and 7 MB prediction database, so completion time depends on your connection. You must still deploy Rime afterward.
 
 1. **Download Asset**: Visit [Latest Release](https://github.com/GravityPoet/rime-smart-simplified/releases/latest) and download `rime-smart-simplified-vX.Y.Z.zip`.
 2. **Run Installer**:

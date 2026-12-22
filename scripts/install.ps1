@@ -280,14 +280,14 @@ $NeedGramDownload = (
     ($RefreshGram -or -not (Test-Path -LiteralPath $TargetGram -PathType Leaf)) -and
     $DownloadGram
 )
-if (Test-Path -LiteralPath $SourceGram -PathType Leaf) {
-    Write-Output "Grammar model: will copy local $GramFile"
-} elseif ($RefreshGram -and $DownloadGram) {
+if ($RefreshGram -and $DownloadGram) {
     if ($VerifyGram) {
         Write-Output "Grammar model: will refresh the target with the official RIME-LMDG LTS asset and verify GitHub Release SHA-256 digest"
     } else {
         Write-Output "Grammar model: will refresh the target with the official RIME-LMDG LTS asset without digest verification"
     }
+} elseif (Test-Path -LiteralPath $SourceGram -PathType Leaf) {
+    Write-Output "Grammar model: will copy local $GramFile"
 } elseif (Test-Path -LiteralPath $TargetGram -PathType Leaf) {
     Write-Output "Grammar model: already exists at target"
 } elseif ($NeedGramDownload) {

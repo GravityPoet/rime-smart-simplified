@@ -401,14 +401,14 @@ then
 else
   printf 'Cold-word preferences: installing empty templates\n'
 fi
-if [ -f "$ROOT/$GRAM_FILE" ]; then
-  printf 'Grammar model: will copy local %s\n' "$GRAM_FILE"
-elif [ "$REFRESH_GRAM" -eq 1 ] && [ "$DOWNLOAD_GRAM" -eq 1 ]; then
+if [ "$REFRESH_GRAM" -eq 1 ] && [ "$DOWNLOAD_GRAM" -eq 1 ]; then
   if [ "$VERIFY_GRAM" -eq 1 ]; then
     printf 'Grammar model: will refresh the target with the official RIME-LMDG LTS asset and verify GitHub Release SHA-256 digest\n'
   else
     printf 'Grammar model: will refresh the target with the official RIME-LMDG LTS asset without digest verification\n'
   fi
+elif [ -f "$ROOT/$GRAM_FILE" ]; then
+  printf 'Grammar model: will copy local %s\n' "$GRAM_FILE"
 elif [ -f "$TARGET/$GRAM_FILE" ]; then
   printf 'Grammar model: already exists at target\n'
 elif [ "$DOWNLOAD_GRAM" -eq 1 ]; then
@@ -436,9 +436,25 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 GRAM_SOURCE=""
-if [ -f "$ROOT/$GRAM_FILE" ]; then
+if [ "$REFRESH_GRAM" -eq 1 ] && [ "$DOWNLOAD_GRAM" -eq 1 ]; then
+  GRAM_SOURCE="$WORK_DIR/$GRAM_FILE"
+  printf 'Downloading %s ...\n' "$GRAM_FILE"
+  expected_digest=""
+  if [ "$VERIFY_GRAM" -eq 1 ]; then
+    expected_digest="$(fetch_gram_digest)"
+    if [ -z "$expected_digest" ]; then
+      printf 'Could not read GitHub Release SHA-256 digest for %s\n' "$GRAM_FILE" >&2
+      printf 'Re-run with --skip-verify-gram only if you accept an unverified download.\n' >&2
+      exit 1
+    fi
+  fi
+  curl -L --fail --output "$GRAM_SOURCE" "$GRAM_URL"
+  if [ "$VERIFY_GRAM" -eq 1 ]; then
+    verify_gram_digest "$GRAM_SOURCE" "$expected_digest"
+  fi
+elif [ -f "$ROOT/$GRAM_FILE" ]; then
   GRAM_SOURCE="$ROOT/$GRAM_FILE"
-elif { [ "$REFRESH_GRAM" -eq 1 ] || [ ! -f "$TARGET/$GRAM_FILE" ]; } && [ "$DOWNLOAD_GRAM" -eq 1 ]; then
+elif [ ! -f "$TARGET/$GRAM_FILE" ] && [ "$DOWNLOAD_GRAM" -eq 1 ]; then
   GRAM_SOURCE="$WORK_DIR/$GRAM_FILE"
   printf 'Downloading %s ...\n' "$GRAM_FILE"
   expected_digest=""

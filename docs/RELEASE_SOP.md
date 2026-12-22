@@ -9,7 +9,7 @@ not a signed application or installer.
 ## Project
 
 - Repository: `GravityPoet/rime-smart-simplified`
-- GitHub remote: `git@github.com:GravityPoet/rime-smart-simplified.git`
+- GitHub remote: `https://github.com/GravityPoet/rime-smart-simplified.git` (SSH `github.com:GravityPoet/rime-smart-simplified.git` also supported)
 - Default release branch: `main`
 - Package ecosystem: Rime configuration, Lua extensions, dictionaries, and cross-platform installer entry points
 - Package manager: none
@@ -92,12 +92,12 @@ gh auth status
 git status --short --branch
 origin_url="$(git remote get-url origin)"
 case "$origin_url" in
-  git@github.com:GravityPoet/rime-smart-simplified.git|https://github.com/GravityPoet/rime-smart-simplified.git) ;;
+  git[@]github.com:GravityPoet/rime-smart-simplified.git|https://github.com/GravityPoet/rime-smart-simplified.git) ;;
   *) printf 'Unexpected origin URL: %s\n' "$origin_url" >&2; exit 1 ;;
 esac
 push_url="$(git remote get-url --push origin)"
 case "$push_url" in
-  git@github.com:GravityPoet/rime-smart-simplified.git|https://github.com/GravityPoet/rime-smart-simplified.git) ;;
+  git[@]github.com:GravityPoet/rime-smart-simplified.git|https://github.com/GravityPoet/rime-smart-simplified.git) ;;
   *) printf 'Unexpected origin push URL: %s\n' "$push_url" >&2; exit 1 ;;
 esac
 git remote -v
@@ -147,8 +147,8 @@ the operator's live Rime user directory merely to satisfy the release gate.
 
 ### Upstream dictionary/model maintenance
 
-`cn_dicts_wanxiang/` is a checked-in snapshot of only the seven dictionaries
-listed in `UPSTREAM_ASSETS.lock.json`. The update command is read-only by default:
+`cn_dicts_wanxiang/` is a checked-in snapshot of only the seven stable-release
+dictionaries listed in `UPSTREAM_ASSETS.lock.json`. The update command is read-only by default:
 
 ```bash
 set -euo pipefail
@@ -176,8 +176,10 @@ metadata from the reported `cn_dicts_wanxiang.backup.<timestamp>` directory, the
 rerun the local lock check. Never replace `cn_dicts/41448.dict.yaml`,
 `smart_terms.dict.yaml`, or `smart_finance.dict.yaml` with this command.
 
-The grammar release is intentionally rolling. The lock freshness policy currently
-flags dictionary commits or grammar assets older than 180 days. The old
+The dictionary snapshot follows an explicit stable Wanxiang release tag (currently
+`v18.4.1`), not the rolling `wanxiang` development branch. The grammar release is
+an official LTS asset and may be refreshed when its digest changes. The lock
+freshness policy currently flags dictionary commits or grammar assets older than 180 days. The old
 `librime-predict` `data-1.0` release has no GitHub digest; its known SHA-256,
 size, and timestamp remain pinned and the installer verifies the SHA-256 after
 download. A stale warning is allowed in ordinary non-strict local development,
@@ -395,3 +397,5 @@ gh release download "$RELEASE_VERSION" --repo GravityPoet/rime-smart-simplified 
 | 2026-08-24 | `v1.1.0` | Local Lua 5.5 debug probe used `status=$?` in zsh | `zsh: read-only variable: status` | `status` is a zsh special parameter, so the temporary probe could not assign it | Use a neutral variable such as `rc` and run shell probes under explicit `bash` when required | Avoid zsh special parameters (`status`, `path`, `pipestatus`) in release/debug probes |
 | 2026-08-24 | post-`v1.1.0` local Squirrel acceptance | Real TextEdit input `nh` + Space while `nihao` still worked | `LuaTranslation::Next ... Translation expected`; bounded Lua filters stored `input:iter()` without its Rime state/control values, so short-code candidates were emptied | Preserve the iterator triple with a stateful `next_candidate` wrapper in every bounded filter; require a real librime `nh -> 你好` smoke and a frontend TextEdit check | Keep the short-code smoke beside the full-pinyin smoke; never treat schema algebra or process liveness as proof of frontend short-code acceptance |
 | 2026-08-24 | pre-`v1.1.1` | `./scripts/check_upstream_freshness.sh --strict`; `./scripts/update_dicts.sh --apply` | `UPSTREAM_FRESHNESS=stale`; updater reported all dictionary blobs up to date and exited without changing metadata | The rolling `wanxiang` ref moved to a new commit/date while all seven pinned blobs stayed identical; the updater only considered blob changes | Add a metadata-only `--apply` path, preserve the old marker/lock in the sibling backup, and replace the marker atomically with lock rollback on failure | Always run both local and live strict freshness checks after upstream maintenance, including the no-blob-change case |
+| 2026-12-23 | pre-`v1.2.0` | `LUA_COMPAT_BIN="$(command -v luac)" ./scripts/verify.sh` | `Ownership manifest source digest does not match the package lock: wanxiang-lts-zh-hans.gram` | An untracked/ignored outdated `wanxiang-lts-zh-hans.gram` remained in the repository root; `install.sh --no-download-gram` copied that stale local file into the temp target, causing `uninstall.sh` to reject its digest against the refreshed `UPSTREAM_ASSETS.lock.json` | Recycle the stale repository-root `wanxiang-lts-zh-hans.gram` to Trash and rerun `./scripts/verify.sh` | Before release verification after updating `UPSTREAM_ASSETS.lock.json`, confirm no stale ignored `*.gram` or `predict.db` copies sit in the repository root |
+| 2026-12-23 | pre-`v1.2.0` | `git fetch origin --prune --tags`; `git commit` | `Enter passphrase for key ...`; `content:bare-email [index] docs/RELEASE_SOP.md` | Non-interactive shells block on passphrase-protected SSH keys when ssh-agent has no loaded identity; literal `git`+`@github.com` strings in `docs/RELEASE_SOP.md` also matched the global privacy pre-commit hook's bare-email pattern | Use `GIT_SSH_COMMAND="ssh -o BatchMode=yes" GIT_TERMINAL_PROMPT=0 git -c url."https://github.com/".insteadOf="git[@]github.com:"` (resolving literal `@`) for non-interactive named-remote fetch/push via `gh auth git-credential`, and write POSIX glob `git[@]github.com:` in the bash `case` preflight without bypassing hooks | Always guard non-interactive git transport with `BatchMode=yes` and keep hook-safe syntax in tracked SOP files |

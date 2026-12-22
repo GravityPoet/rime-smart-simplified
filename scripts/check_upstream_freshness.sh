@@ -83,8 +83,10 @@ if not isinstance(max_age, int) or max_age <= 0:
     fail("freshness_policy.rolling_max_age_days must be a positive integer")
 
 dicts = lock.get("dictionaries") or {}
-if dicts.get("repo") != "amzxyz/rime-wanxiang" or dicts.get("ref") != "wanxiang":
-    fail("dictionary source is not the canonical amzxyz/rime-wanxiang@wanxiang")
+if dicts.get("repo") != "amzxyz/rime-wanxiang":
+    fail("dictionary source is not the canonical amzxyz/rime-wanxiang repository")
+if not isinstance(dicts.get("ref"), str) or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", dicts["ref"]):
+    fail("dictionary ref must be a stable semver tag such as v18.2.1")
 if dicts.get("path") != "dicts":
     fail("dictionary path must be dicts")
 commit = dicts.get("commit")
@@ -204,7 +206,8 @@ api_get() {
 DICT_REPO_PATH="/repos/amzxyz/rime-wanxiang"
 GRAM_REPO_PATH="/repos/amzxyz/RIME-LMDG"
 PREDICT_REPO_PATH="/repos/rime/librime-predict"
-if ! api_get "$DICT_REPO_PATH/commits/wanxiang" "$TMP_DIR/dict-commit.json" || \
+DICT_REF="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dictionaries"]["ref"])' "$LOCK_FILE")"
+if ! api_get "$DICT_REPO_PATH/commits/$DICT_REF" "$TMP_DIR/dict-commit.json" || \
    ! api_get "$DICT_REPO_PATH/contents/dicts?ref=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha"])' "$TMP_DIR/dict-commit.json")" "$TMP_DIR/dict-contents.json" || \
    ! api_get "$GRAM_REPO_PATH/releases/tags/LTS" "$TMP_DIR/grammar.json" || \
    ! api_get "$PREDICT_REPO_PATH/releases/tags/data-1.0" "$TMP_DIR/predict.json"; then

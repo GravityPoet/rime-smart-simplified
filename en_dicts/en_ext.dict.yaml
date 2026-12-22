@@ -10,7 +10,7 @@
 # 少数单词与 en 重复，纯粹是为了排版美观，部署时的报错 duplicate word definition 可忽略，无任何影响
 ---
 name: en_ext
-version: "2026-01-05"
+version: "2026-12-23"
 sort: by_weight
 ...
 # 一些杂项
@@ -2446,3 +2446,29 @@ PM2.5	PM2.5
 PM10	PM10
 SARS-CoV-2	SARS-CoV-2
 Nano Banana	NanoBanana
+# 2026 AI / Dev / macOS common terms
+Anthropic	Anthropic
+Antigravity	Antigravity
+OpenCode	OpenCode
+Codex	Codex
+Gemini	Gemini
+Cursor	Cursor
+Windsurf	Windsurf
+Qwen	Qwen
+Kimi	Kimi
+Doubao	Doubao
+MCP	MCP
+RAG	RAG
+vLLM	vLLM
+MLX	MLX
+CoreML	CoreML
+Obsidian	Obsidian
+Linear	Linear
+Zed	Zed
+Docker	Docker
+Sentry	Sentry
+Telegram	Telegram
+Lark	Lark
+Feishu	Feishu
+LaunchAgent	LaunchAgent
+Markdown	Markdown
